@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delhi School Atlas — Prototype</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--navy:#14283f;--blue:#245b86;--bg:#f3f6f9;--line:#dce4ec;--muted:#64748b;--green:#16834a;--amber:#b7791f;--red:#c0393b}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:var(--bg);color:#172536}
+header{background:var(--navy);color:white;padding:16px 22px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.brand{display:flex;gap:12px;align-items:center}.logo{width:42px;height:42px;border-radius:12px;background:#294b6b;display:grid;place-items:center;font-size:22px}
+h1{font-size:19px;margin:0}header p{margin:3px 0 0;color:#c6d5e2;font-size:12px}.tag{border:1px solid #54708a;border-radius:20px;padding:6px 10px;font-size:11px;color:#e5edf4}
+main{max-width:1440px;margin:auto;padding:18px}.toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px}
+input,select,textarea,button{font:inherit}input,select,textarea{border:1px solid var(--line);border-radius:9px;padding:10px;background:white;color:#172536}
+#location{flex:1;min-width:190px}button{border:0;border-radius:9px;padding:10px 14px;background:var(--blue);color:white;font-weight:650;cursor:pointer}button.secondary{background:white;color:var(--navy);border:1px solid var(--line)}button:disabled{opacity:.55;cursor:wait}
+.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,.85fr);gap:14px}
+.panel{background:white;border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 2px 10px #15283f08}
+.panel-head{padding:13px 15px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.panel-head h2{font-size:14px;margin:0}.sub{font-size:11px;color:var(--muted)}
+#map{height:570px;width:100%;background:#e8eef2}
+.legend{display:flex;gap:12px;flex-wrap:wrap;padding:10px 14px;font-size:11px;color:var(--muted)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.side{display:flex;flex-direction:column;min-height:620px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px}
+.stat{background:#f5f8fb;border-radius:10px;padding:10px}.stat strong{display:block;font-size:21px}.stat span{font-size:10px;color:var(--muted)}
+.filters{display:flex;gap:7px;padding:0 12px 10px}.filters input,.filters select{width:50%;min-width:0;font-size:12px;padding:8px}
+.school-list{overflow:auto;max-height:390px;padding:0 10px 10px}
+.school{border:1px solid var(--line);border-radius:10px;padding:11px;margin-bottom:8px;cursor:pointer}.school:hover{border-color:#8aa9c4;background:#fbfdff}
+.school h3{font-size:13px;margin:0 0 4px}.school p{font-size:11px;color:var(--muted);margin:3px 0}.school-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pill{font-size:10px;border-radius:20px;padding:4px 7px;background:#eef3f7;color:#43576a}.fee{font-weight:700;font-size:12px}
+.detail{padding:14px;border-top:1px solid var(--line);background:#fbfcfd}.detail h3{margin:0 0 5px;font-size:15px}.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.detail-box{background:white;border:1px solid var(--line);border-radius:9px;padding:9px}.detail-box small{display:block;color:var(--muted);font-size:10px}.detail-box b{font-size:13px}
+.detail input,.detail select,.detail textarea{width:100%;margin:4px 0;font-size:12px}.detail textarea{min-height:55px;resize:vertical}
+.detail-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:7px}.detail-actions button{font-size:11px;padding:8px 10px}
+.comment{border-top:1px solid var(--line);padding:8px 0;font-size:11px}.comment small{color:var(--muted)}
+.note{font-size:11px;color:var(--muted);line-height:1.5;padding:12px 15px;background:#f8fafc;border-top:1px solid var(--line)}
+.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.status{padding:9px 12px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)}.status.error{color:#a12c2c;background:#fff6f5}
+footer{font-size:11px;color:var(--muted);padding:15px 2px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}#map{height:430px}.side{min-height:0}.school-list{max-height:330px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><div class="logo">🏫</div><div><h1>Delhi School Atlas</h1><p>School discovery · Fee intelligence · Business research</p></div></div><div class="tag">FREE-FIRST PROTOTYPE · v0.3</div></header>
+<main>
+<div class="toolbar">
+  <input id="location" value="Rohini, Delhi, India" aria-label="Search locality">
+  <button id="searchBtn">Search schools</button>
+  <button class="secondary" id="googleSearchBtn">Search in Google Maps</button>
+  <button class="secondary" id="locateMeBtn" type="button">Locate Me</button>
+  <button class="secondary" id="addSchoolBtn">Add school manually</button>
+  <button class="secondary" id="exportBtn">Export CSV</button>
+  <button class="secondary" id="resetBtn">Reset demo data</button>
+</div>
+<section class="panel" id="manualPanel" style="display:none;margin-bottom:14px;padding:14px">
+  <div class="panel-head" style="padding:0 0 10px"><h2>Add a school record</h2><button class="secondary" id="closeManual">Close</button></div>
+  <div class="filters" style="padding:0;flex-wrap:wrap">
+    <input id="manualName" placeholder="School name" style="flex:1;min-width:180px">
+    <input id="manualAddress" placeholder="Address / locality" style="flex:1;min-width:180px">
+    <input id="manualLat" type="number" step="any" placeholder="Latitude" style="width:140px">
+    <input id="manualLon" type="number" step="any" placeholder="Longitude" style="width:140px">
+    <select id="manualPriceCategory" aria-label="Price category" style="min-width:150px"><option value="unknown">Price category: Unknown</option><option value="low">Low fee</option><option value="medium">Medium fee</option><option value="high">High fee</option></select>
+    <button id="saveManual">Save school</button>
+  </div>
+  <p class="sub">Enter coordinates from a permitted source or click the map to fill latitude and longitude. Manually entered records are labelled as user-provided.</p>
+</section>
+<div class="layout">
+<section class="panel">
+  <div class="panel-head"><h2>School location map</h2><span class="sub" id="mapLabel">Rohini, Delhi</span></div>
+  <div id="map"></div>
+  <div class="legend"><span><i class="dot" style="background:#16834a"></i>Low fee</span><span><i class="dot" style="background:#d69b27"></i>Medium fee</span><span><i class="dot" style="background:#c0393b"></i>High fee</span><span><i class="dot" style="background:#64748b"></i>Fee unknown</span></div>
+  <div class="note">Map tiles use a community OpenStreetMap tile server. School discovery tries multiple Overpass mirrors. Use Locate Me to mark your current position (one-time location only); your location is not uploaded or saved. Location requires HTTPS or localhost and browser permission. Search for a locality or select a point on the map to enter a school manually.</div>
+</section>
+<section class="panel side">
+  <div class="panel-head"><h2>School directory</h2><span class="sub" id="countLabel">0 results</span></div>
+  <div class="status" id="status" role="status" aria-live="polite" aria-atomic="true">Ready. Search a locality to discover mapped schools.</div><span id="screenReaderAnnouncement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></span>
+  <div class="stats"><div class="stat"><strong id="totalStat">0</strong><span>Schools found</span></div><div class="stat"><strong id="feeStat">0</strong><span>Fee records</span></div><div class="stat"><strong id="commentStat">0</strong><span>Local comments</span></div></div>
+  <div class="filters"><input id="filterText" placeholder="Filter school name"><select id="feeFilter"><option value="all">All fee levels</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="unknown">Unknown</option></select></div>
+  <div class="school-list" id="schoolList"><div class="note">Your search results will appear here.</div></div>
+  <div class="detail" id="detail"><h3>School details</h3><p class="sub">Select a school marker or directory entry to view and edit its research record.</p></div>
+</section>
+</div>
+<footer>Prototype note: fee entries and comments are saved only in this browser on this device. They are not shared publicly. Do not enter personal or sensitive information. Overpass and OpenStreetMap services have usage limits; search responsibly.</footer>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map=L.map('map').setView([28.7041,77.1025],11);
+L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+let schools=[], markers={}, selected=null;
+let myLocationMarker=null, myLocationAccuracy=null;
+const $=id=>document.getElementById(id);
+const feeDB=JSON.parse(localStorage.getItem('dsa_fees')||'{}');
+const commentDB=JSON.parse(localStorage.getItem('dsa_comments')||'{}');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function feeLevel(id){const saved=feeDB[id]?.category;if(['low','medium','high','unknown'].includes(saved))return saved;const v=Number(feeDB[id]?.annual||0);if(!v)return'unknown';if(v<50000)return'low';if(v<=120000)return'medium';return'high'}
+function feeLabel(id){const v=Number(feeDB[id]?.annual||0);return v?'₹'+v.toLocaleString('en-IN'):'Not entered'}
+function markerColor(id){return ({low:'#16834a',medium:'#d69b27',high:'#c0393b',unknown:'#64748b'})[feeLevel(id)]}
+function updateStats(){ $('totalStat').textContent=schools.length;$('feeStat').textContent=schools.filter(s=>feeDB[s.id]?.annual).length;$('commentStat').textContent=Object.values(commentDB).reduce((a,b)=>a+b.length,0);$('countLabel').textContent=schools.length+' results'}
+function render(){
+ const q=$('filterText').value.toLowerCase(), f=$('feeFilter').value;
+ const rows=schools.filter(s=>(s.name||'').toLowerCase().includes(q)&&(f==='all'||feeLevel(s.id)===f));
+ $('schoolList').innerHTML=rows.length?rows.map(s=>`<div class="school" data-id="${s.id}"><div class="school-row"><h3>${esc(s.name||'Unnamed school')}</h3><span class="pill">${esc(s.type)}</span></div><p>${esc(s.address||'Address not listed')}</p><div class="school-row"><span class="fee">${feeLabel(s.id)}</span><span class="pill">${feeLevel(s.id)==='unknown'?'Fee unknown':feeLevel(s.id)+' fee'}</span></div></div>`).join(''):'<div class="note">No matching schools. Try another filter or locality.</div>';
+ document.querySelectorAll('.school').forEach(el=>el.addEventListener('click',()=>selectSchool(el.dataset.id)));
+ Object.values(markers).forEach(m=>m.setStyle({fillColor:markerColor(m.options.schoolId)}));
+ updateStats();
+}
+function selectSchool(id){
+ selected=schools.find(s=>String(s.id)===String(id));if(!selected)return;
+ const s=selected, rec=feeDB[s.id]||{}, comments=commentDB[s.id]||[];
+ map.setView([s.lat,s.lon],16);
+ $('detail').innerHTML=`<h3>${esc(s.name||'Unnamed school')}</h3><p class="sub">${esc(s.address||'Address not listed')} · ${esc(s.type)}</p>
+ <div class="detail-grid"><div class="detail-box"><small>Annual fee (₹)</small><b>${feeLabel(s.id)}</b></div><div class="detail-box"><small>Fee indicator</small><b>${feeLevel(s.id).toUpperCase()}</b></div></div>
+ <label class="sub">Price category</label><select id="feeCategory"><option value="unknown" ${feeLevel(s.id)==='unknown'?'selected':''}>Unknown</option><option value="low" ${feeLevel(s.id)==='low'?'selected':''}>Low</option><option value="medium" ${feeLevel(s.id)==='medium'?'selected':''}>Medium</option><option value="high" ${feeLevel(s.id)==='high'?'selected':''}>High</option></select>
+ <label class="sub">Annual fee (₹) — enter verified amount</label><input id="annualFee" type="number" min="0" placeholder="e.g. 85000" value="${esc(rec.annual||'')}">
+ <label class="sub">Fee range (optional)</label><input id="feeRange" placeholder="e.g. ₹70,000–₹95,000" value="${esc(rec.range||'')}">
+ <label class="sub">Fee class / academic year / source</label><input id="feeMeta" placeholder="e.g. Class VI · 2026–27 · official fee PDF" value="${esc(rec.meta||'')}">
+ <div class="detail-actions"><button id="saveFee">Save fee record</button><button class="secondary" id="googleLink">Open Google Maps</button></div>
+ <hr style="border:0;border-top:1px solid #dce4ec;margin:12px 0">
+ <h3 style="font-size:13px">Community comments (${comments.length})</h3>
+ <input id="commentName" placeholder="Display name (optional)">
+ <textarea id="commentText" placeholder="Add a useful, factual comment about this school"></textarea>
+ <div class="detail-actions"><button id="addComment">Add local demo comment</button></div>
+ <div id="comments">${comments.map(c=>`<div class="comment"><b>${esc(c.name||'Community member')}</b> <small>· ${esc(c.date)}</small><div>${esc(c.text)}</div></div>`).join('')||'<p class="sub">No comments yet.</p>'}</div>
+ <p class="sub">OSM object ID: ${esc(s.id)} · Coordinates: ${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}</p>`;
+ $('saveFee').onclick=()=>{feeDB[s.id]={category:$('feeCategory').value,annual:$('annualFee').value,range:$('feeRange').value,meta:$('feeMeta').value};localStorage.setItem('dsa_fees',JSON.stringify(feeDB));render();selectSchool(s.id);setStatus('Fee record saved in this browser. Add its source and verify the academic year.');};
+ $('googleLink').onclick=()=>window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((s.name||'school')+' '+s.lat+','+s.lon),'_blank');
+ $('addComment').onclick=()=>{const text=$('commentText').value.trim();if(!text){alert('Please enter a comment.');return}commentDB[s.id]=commentDB[s.id]||[];commentDB[s.id].push({name:$('commentName').value.trim(),text,date:new Date().toLocaleDateString()});localStorage.setItem('dsa_comments',JSON.stringify(commentDB));selectSchool(s.id);updateStats();};
+}
+function setStatus(msg,error=false){$('status').textContent=msg;$('status').className='status'+(error?' error':'');$('screenReaderAnnouncement').textContent=msg}
+
+function locateMe(){
+ if(!window.isSecureContext){
+  setStatus('Location requires a secure website (HTTPS) or localhost. Open this app through HTTPS and try again.',true);
+  return;
+ }
+ if(!navigator.geolocation){
+  setStatus('This browser does not support location services.',true);
+  return;
+ }
+ const btn=$('locateMeBtn');btn.disabled=true;setStatus('Requesting your current location. Allow location access if your browser asks.');
+ navigator.geolocation.getCurrentPosition(position=>{
+  const lat=position.coords.latitude,lon=position.coords.longitude,accuracy=position.coords.accuracy;
+  if(myLocationMarker)map.removeLayer(myLocationMarker);
+  if(myLocationAccuracy)map.removeLayer(myLocationAccuracy);
+  myLocationAccuracy=L.circle([lat,lon],{radius:accuracy,color:'#1769d2',weight:1,fillColor:'#4285f4',fillOpacity:.10,interactive:false}).addTo(map);
+  myLocationMarker=L.circleMarker([lat,lon],{radius:9,color:'#fff',weight:3,fillColor:'#1769d2',fillOpacity:1}).addTo(map).bindPopup('Your current location').openPopup();
+  map.setView([lat,lon],16);
+  setStatus(`Your location is marked on the map. Estimated accuracy: ${Math.round(accuracy)} metres. Location is not uploaded or saved by this app.`);
+  btn.disabled=false;
+ },error=>{
+  let message='Unable to retrieve your location.';
+  if(error.code===error.PERMISSION_DENIED)message='Location permission was denied. Allow location access for this website in your browser/site settings, then try again.';
+  else if(error.code===error.POSITION_UNAVAILABLE)message='Your location is currently unavailable. Check device Location/GPS and try again.';
+  else if(error.code===error.TIMEOUT)message='Location request timed out. Check GPS reception and try again.';
+  setStatus(message,true);btn.disabled=false;
+ },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+}
+
+async function search(){
+ const query=$('location').value.trim();if(!query)return;
+ $('searchBtn').disabled=true;setStatus('Finding locality boundary…');$('mapLabel').textContent=query;
+ try{
+  const geo=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(query));
+  if(!geo.ok)throw new Error('Location lookup unavailable. Try again later.');
+  const places=await geo.json();if(!places.length)throw new Error('Locality not found. Try a more specific Delhi locality.');
+  const b=places[0].boundingbox.map(Number),south=b[0],north=b[1],west=b[2],east=b[3];
+  map.fitBounds([[south,west],[north,east]]);
+  setStatus('Area found: '+query+'. Map view updated. You can open this locality in OpenStreetMap or Google Maps.');
+  setStatus('Searching OpenStreetMap school records…');
+  const overpassEndpoints=[
+    'https://overpass.kumi.systems/api/interpreter',
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.private.coffee/api/interpreter'
+  ];
+  const q=`[out:json][timeout:45];(nwr["amenity"~"^(school|kindergarten|college)$"](${south},${west},${north},${east});nwr["education"="school"](${south},${west},${north},${east}););out center tags;`;
+  let data=null, failures=[];
+  for(const endpoint of overpassEndpoints){
+    try{
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),55000);
+      const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json'},body:'data='+encodeURIComponent(q),signal:controller.signal});
+      clearTimeout(timeout);
+      const body=await res.text();
+      if(!res.ok)throw new Error('HTTP '+res.status);
+      try{data=JSON.parse(body)}catch(parseErr){
+        const remark=(body.match(/<remark>([\s\S]*?)<\/remark>/i)||[])[1];
+        const msg=remark?remark.replace(/<[^>]+>/g,' ').trim():'The server returned XML or another non-JSON response.';
+        throw new Error(msg.slice(0,220));
+      }
+      if(!data || !Array.isArray(data.elements))throw new Error('Unexpected JSON response format.');
+      break;
+    }catch(err){failures.push(new URL(endpoint).hostname+': '+(err.name==='AbortError'?'request timed out':err.message))}
+  }
+  if(!data){
+    setStatus('Automatic discovery is temporarily unavailable. '+failures.join(' | '),true);
+    $('schoolList').innerHTML='<div class="note"><b>Alternative ways to continue</b><br>• Search the same locality in Google Maps.<br>• Add a school manually and enter its coordinates.<br><br>No school records have been fabricated.</div>';
+    throw new Error('All automatic data sources failed. Use Google Maps search or manual entry.');
+  }
+  schools=data.elements.map(e=>{const lat=e.lat??e.center?.lat,lon=e.lon??e.center?.lon,t=e.tags||{};return{id:String(e.type[0]+e.id),name:t.name||t['name:en']||'',type:t.amenity||t.education||'school',lat,lon,address:[t['addr:housenumber'],t['addr:street'],t['addr:suburb'],t['addr:city']].filter(Boolean).join(', '),tags:t}}).filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lon)&&s.name);
+  Object.values(markers).forEach(m=>map.removeLayer(m));markers={};
+  schools.forEach(s=>{const m=L.circleMarker([s.lat,s.lon],{radius:8,color:'#fff',weight:2,fillColor:markerColor(s.id),fillOpacity:.95,schoolId:s.id}).addTo(map).bindTooltip(esc(s.name));m.on('click',()=>selectSchool(s.id));markers[s.id]=m;});
+  render();selected=null;$('detail').innerHTML='<h3>School details</h3><p class="sub">Select a school marker or directory entry to view its profile.</p>';
+  setStatus(`Found ${schools.length} named school / education records in the returned map area. This is not a complete official directory.`);
+ }catch(e){if(!e.message.startsWith('All automatic data sources failed'))setStatus(e.message,true)}finally{$('searchBtn').disabled=false}
+}
+function exportCSV(){
+ const rows=[['School name','Category','Address','Latitude','Longitude','Annual fee INR','Fee range','Fee metadata','Google Maps URL']];
+ schools.forEach(s=>{const f=feeDB[s.id]||{};rows.push([s.name,s.type,s.address,s.lat,s.lon,f.annual||'',f.range||'',f.meta||'','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((s.name||'school')+' '+s.lat+','+s.lon)])});
+ const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='delhi-school-atlas.csv';a.click();URL.revokeObjectURL(a.href);
+}
+
+$('googleSearchBtn').onclick=()=>window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('schools in '+$('location').value),'_blank');
+$('locateMeBtn').onclick=locateMe;
+$('addSchoolBtn').onclick=()=>{$('manualPanel').style.display='block';$('manualPanel').scrollIntoView({behavior:'smooth',block:'nearest'});};
+$('closeManual').onclick=()=>{$('manualPanel').style.display='none'};
+map.on('click',e=>{$('manualLat').value=e.latlng.lat.toFixed(6);$('manualLon').value=e.latlng.lng.toFixed(6);$('manualPanel').style.display='block';});
+$('saveManual').onclick=()=>{
+ const name=$('manualName').value.trim(),lat=Number($('manualLat').value),lon=Number($('manualLon').value);
+ if(!name||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180){alert('Enter a school name and valid latitude/longitude.');return}
+ const s={id:'manual-'+Date.now(),name,type:'user-provided',lat,lon,address:$('manualAddress').value.trim(),tags:{source:'User-provided'}};
+ feeDB[s.id]={category:$('manualPriceCategory').value,annual:'',range:'',meta:'Manually selected price category'};localStorage.setItem('dsa_fees',JSON.stringify(feeDB));
+ schools.push(s);const m=L.circleMarker([lat,lon],{radius:8,color:'#fff',weight:2,fillColor:markerColor(s.id),fillOpacity:.95,schoolId:s.id}).addTo(map).bindTooltip(name);m.on('click',()=>selectSchool(s.id));markers[s.id]=m;render();selectSchool(s.id);map.setView([lat,lon],15);$('manualPanel').style.display='none';setStatus('Manual school record added. Verify its details and source before using it.');
+};
+$('searchBtn').onclick=search;$('exportBtn').onclick=exportCSV;$('filterText').oninput=render;$('feeFilter').onchange=render;
+$('resetBtn').onclick=()=>{if(confirm('Clear fee and comment records saved in this browser?')){localStorage.removeItem('dsa_fees');localStorage.removeItem('dsa_comments');location.reload()}};
+</script>
+</body></html>
